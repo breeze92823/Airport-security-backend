@@ -30,6 +30,7 @@ export interface PlayerDoc {
   shifts?: number; // shifts completed, only ever goes up
   quests?: { day: string; list: SavedQuest[] };
   statuesSeen?: string[];
+  tutorialDone?: boolean; // finished or skipped the first-shift tutorial; only ever becomes true
   totalEarned?: number; // lifetime cash earned, only ever goes up
   // Written by the server only (never by saveProgress): what Boxity has already been told, so
   // the weekly-cash board adds up each cash gain once.

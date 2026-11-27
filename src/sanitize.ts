@@ -76,6 +76,8 @@ export function sanitizeProgress(raw: unknown): Partial<PlayerDoc> | null {
     if (g) out.gifts = g;
   }
   if (raw.perks !== undefined) out.perks = sanitizeIds(raw.perks);
+  // Only ever true: a stale save carrying false can never bring the tutorial back.
+  if (raw.tutorialDone === true) out.tutorialDone = true;
   if (raw.statuesSeen !== undefined) out.statuesSeen = sanitizeIds(raw.statuesSeen);
   if (raw.quests !== undefined) {
     const q = sanitizeQuests(raw.quests);
