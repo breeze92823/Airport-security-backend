@@ -32,4 +32,9 @@ describe("sanitizeProgress", () => {
     assert.strictEqual(q.gifts, undefined);
     assert.strictEqual((sanitizeProgress({ gearOn: null }) as any).gearOn, null);
   });
+  it("stores the tutorial flag only as true, so a stale save cannot bring the tutorial back", () => {
+    assert.strictEqual((sanitizeProgress({ tutorialDone: true }) as any).tutorialDone, true);
+    assert.ok(!("tutorialDone" in (sanitizeProgress({ tutorialDone: false }) as any)));
+    assert.ok(!("tutorialDone" in (sanitizeProgress({ tutorialDone: "yes" }) as any)));
+  });
 });
