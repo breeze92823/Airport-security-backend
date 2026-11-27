@@ -6,7 +6,8 @@ import { WorldState } from "../src/rooms/schema/WorldState.js";
 import { sleep } from "./fakePlayers.js";
 import { testServer } from "./server.js";
 
-const DUO = { x: -5.5, z: -23 };
+const DUO = { x: -16.5, z: -23 };
+const TRIO = { x: -5.5, z: -23 };
 const SQUAD = { x: 5.5, z: -23 };
 const HARD = { x: 16.5, z: -23 };
 
@@ -131,6 +132,25 @@ describe("shift zones", () => {
     assert.strictEqual(zone.phase, "idle");
     assert.strictEqual(room.state.zones.get("squad")!.phase, "idle", "a lone player in SQUAD waits too");
     assert.strictEqual(room.state.zones.get("squad")!.count, 1);
+  });
+
+  it("TRIO waits for its third player, then launches a crew of three on the crew-of-three rate", async () => {
+    const room = await colyseus.createRoom<WorldState>("world", {});
+    const p = await Promise.all([0, 1, 2].map(() => colyseus.connectTo(room, {})));
+    const got: any[] = [];
+    p.forEach((c) => c.onMessage("launch", (m) => got.push(m)));
+    p[0].send("pose", { ...TRIO, yaw: 0, speed: 0 });
+    p[1].send("pose", { ...TRIO, yaw: 0, speed: 0 });
+    await sleep(500);
+    const zone = room.state.zones.get("trio")!;
+    assert.strictEqual(zone.count, 2);
+    assert.strictEqual(zone.phase, "idle", "two of three does not start");
+    p[2].send("pose", { ...TRIO, yaw: 0, speed: 0 });
+    await sleep(4500);
+    assert.strictEqual(got.length, 3);
+    assert.strictEqual(got[0].size, 3);
+    assert.strictEqual(got[0].zone, "trio");
+    assert.strictEqual(got[0].n, 2);
   });
 
   it("SQUAD and Hard Mode need all four slots, and Hard Mode a member who unlocked it", async () => {

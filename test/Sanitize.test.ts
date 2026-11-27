@@ -22,4 +22,14 @@ describe("sanitizeProgress", () => {
     assert.strictEqual((sanitizeProgress({ quests: { day: "x", list: [] } }) as any).quests, undefined);
     assert.strictEqual(sanitizeProgress("nope"), null);
   });
+  it("keeps upgrades, the equipped gear and the day's claimed gifts in bounds", () => {
+    const p: any = sanitizeProgress({ gear: { taser: 1 }, gearOn: "taser", upgrades: { nerves: 3, "bad id": 2, cooler: 0, overtime: 1e9 }, gifts: { day: "2026-11-27", list: [0, 2, 2, -1, 1.5, 99, "x"] } });
+    assert.strictEqual(p.gearOn, "taser");
+    assert.deepStrictEqual(p.upgrades, { nerves: 3, overtime: 100 });
+    assert.deepStrictEqual(p.gifts, { day: "2026-11-27", list: [0, 2] });
+    const q: any = sanitizeProgress({ gear: {}, gearOn: "taser", gifts: { day: "nope", list: [] } });
+    assert.strictEqual(q.gearOn, undefined);
+    assert.strictEqual(q.gifts, undefined);
+    assert.strictEqual((sanitizeProgress({ gearOn: null }) as any).gearOn, null);
+  });
 });

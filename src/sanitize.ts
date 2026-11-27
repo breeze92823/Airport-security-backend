@@ -1,4 +1,4 @@
-import { CASH_MAX, DAY_PATTERN, GEAR_COUNT_MAX, GEAR_KINDS_MAX, ID_PATTERN, MS_MAX, OWNED_MAX, QUESTS_MAX, SHIFT_MAX } from "./constants.js";
+import { CASH_MAX, DAY_PATTERN, GEAR_COUNT_MAX, GEAR_KINDS_MAX, GIFTS_MAX, ID_PATTERN, MS_MAX, OWNED_MAX, QUESTS_MAX, SHIFT_MAX, UPGRADE_KINDS_MAX, UPGRADE_LEVEL_MAX } from "./constants.js";
 import type { PlayerDoc, SavedQuest } from "./db.js";
 
 export function finite(v: unknown): v is number {
@@ -17,14 +17,23 @@ export function sanitizeIds(raw: unknown, max = OWNED_MAX): string[] {
   return [...new Set(raw.filter(isId))].slice(0, max);
 }
 
-function sanitizeGear(raw: unknown): Record<string, number> {
+// An id -> whole number map (gear counts, upgrade levels): entries below 1 are dropped.
+function sanitizeCounts(raw: unknown, kindsMax: number, countMax: number): Record<string, number> {
   const out: Record<string, number> = {};
   if (!isObject(raw)) return out;
   for (const [id, n] of Object.entries(raw)) {
-    if (Object.keys(out).length >= GEAR_KINDS_MAX) break;
-    if (isId(id) && finite(n) && n >= 1) out[id] = clampInt(n, GEAR_COUNT_MAX);
+    if (Object.keys(out).length >= kindsMax) break;
+    if (isId(id) && finite(n) && n >= 1) out[id] = clampInt(n, countMax);
   }
   return out;
+}
+const sanitizeGear = (raw: unknown) => sanitizeCounts(raw, GEAR_KINDS_MAX, GEAR_COUNT_MAX);
+
+function sanitizeGifts(raw: unknown): PlayerDoc["gifts"] | undefined {
+  if (!isObject(raw) || typeof raw.day !== "string" || !Array.isArray(raw.list)) return undefined;
+  if (raw.day !== "" && !DAY_PATTERN.test(raw.day)) return undefined;
+  const list = [...new Set(raw.list.filter((i): i is number => finite(i) && Number.isInteger(i) && i >= 0 && i < GIFTS_MAX))];
+  return { day: raw.day, list };
 }
 
 function sanitizeQuests(raw: unknown): PlayerDoc["quests"] | undefined {
@@ -58,6 +67,14 @@ export function sanitizeProgress(raw: unknown): Partial<PlayerDoc> | null {
   // The worn class must be one the player owns ("rookie" is always theirs).
   if (isId(raw.equipped) && (!out.owned || out.owned.includes(raw.equipped) || raw.equipped === "rookie")) out.equipped = raw.equipped;
   if (raw.gear !== undefined) out.gear = sanitizeGear(raw.gear);
+  // The equipped gear must be one the player has (null = nothing equipped).
+  if (raw.gearOn === null) out.gearOn = null;
+  else if (isId(raw.gearOn) && (!out.gear || out.gear[raw.gearOn])) out.gearOn = raw.gearOn;
+  if (raw.upgrades !== undefined) out.upgrades = sanitizeCounts(raw.upgrades, UPGRADE_KINDS_MAX, UPGRADE_LEVEL_MAX);
+  if (raw.gifts !== undefined) {
+    const g = sanitizeGifts(raw.gifts);
+    if (g) out.gifts = g;
+  }
   if (raw.perks !== undefined) out.perks = sanitizeIds(raw.perks);
   if (raw.statuesSeen !== undefined) out.statuesSeen = sanitizeIds(raw.statuesSeen);
   if (raw.quests !== undefined) {

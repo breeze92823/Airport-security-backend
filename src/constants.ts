@@ -21,6 +21,9 @@ export const OWNED_MAX = 64; // owned classes / perks / seen statues
 export const GEAR_KINDS_MAX = 64;
 export const GEAR_COUNT_MAX = 1e6;
 export const QUESTS_MAX = 8;
+export const UPGRADE_KINDS_MAX = 32;
+export const UPGRADE_LEVEL_MAX = 100; // far above any real level; the client clamps to its own table
+export const GIFTS_MAX = 32; // playtime gifts claimed in one day (indices)
 export const MS_MAX = 4_102_444_800_000; // year 2100, for saved timestamps
 
 // Ids from the client's catalogs (classes, gear, perks, quests): short slugs.
@@ -53,12 +56,13 @@ export const PRIVATE_EMPTY_MS = 30_000;
 
 // Shift zones (client src/config.js LOBBY.zones / zoneSize: keep in step by hand). The server
 // decides who stands in a zone (from the relayed poses), runs the countdown and launches the team.
-// `min` = real players needed before the countdown starts (DUO / SQUAD / HARD wait until every slot is filled); `unlockShift` = a member must have
+// `min` = real players needed before the countdown starts (DUO / TRIO / SQUAD / HARD wait until every slot is filled); `unlockShift` = a member must have
 // finished that shift. No NPC ever counts.
 export const ZONE_SIZE = { w: 8, d: 6.5 };
 export const ZONES = [
-  { id: "solo", x: -16.5, z: -23, max: 1, min: 1, countdown: 6 },
-  { id: "duo", x: -5.5, z: -23, max: 2, min: 2, countdown: 10 },
+  { id: "solo", x: -27.5, z: -23, max: 1, min: 1, countdown: 6 },
+  { id: "duo", x: -16.5, z: -23, max: 2, min: 2, countdown: 10 },
+  { id: "trio", x: -5.5, z: -23, max: 3, min: 3, countdown: 11 },
   { id: "squad", x: 5.5, z: -23, max: 4, min: 4, countdown: 12 },
   { id: "hard", x: 16.5, z: -23, max: 4, min: 4, countdown: 12, unlockShift: 6 },
   { id: "endless", x: 27.5, z: -23, max: 1, min: 1, countdown: 6, unlockShift: 20 },

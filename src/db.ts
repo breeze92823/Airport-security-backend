@@ -19,6 +19,9 @@ export interface PlayerDoc {
   owned?: string[]; // owned class ids
   equipped?: string; // the worn class (an owned one)
   gear?: Record<string, number>; // gear id -> count
+  gearOn?: string | null; // the equipped gear id (one the player has), or null
+  upgrades?: Record<string, number>; // upgrade id -> level
+  gifts?: { day: string; list: number[] }; // playtime gifts claimed that day
   perks?: string[];
   boostUntil?: number; // ms epoch, Double Pay
   vaultAt?: number; // ms epoch of the last Payroll Vault collect
