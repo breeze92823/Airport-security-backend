@@ -4,8 +4,7 @@ import type { PlayerDoc } from "../src/db.js";
 
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// Just what WorldRoom calls: findOne() and updateOne() (upsert, $set, $max, $setOnInsert), plus the
-// leaderboard's find({ f: { $gt } }).sort({ f: -1 }).limit(n).toArray() and countDocuments({ f: { $gt } }).
+// Just what WorldRoom calls: findOne() and updateOne() (upsert, $set, $max, $setOnInsert).
 // Reads wait for release(), so a test registers its message handlers before the load answers.
 export function fakePlayers(seed: PlayerDoc[] = []) {
   const docs = new Map<string, PlayerDoc>(seed.map((d) => [d._id, d]));
@@ -19,27 +18,6 @@ export function fakePlayers(seed: PlayerDoc[] = []) {
       await gate;
       return docs.get(filter._id) ?? null;
     },
-    find(filter: Record<string, { $gt: number }>) {
-      const [field, { $gt }] = Object.entries(filter)[0];
-      let rows = [...docs.values()].filter((d: any) => d[field] > $gt);
-      const cursor = {
-        sort(by: Record<string, number>) {
-          const [f, dir] = Object.entries(by)[0];
-          rows = rows.sort((a: any, b: any) => dir * ((a[f] ?? 0) - (b[f] ?? 0)));
-          return cursor;
-        },
-        limit(n: number) {
-          rows = rows.slice(0, n);
-          return cursor;
-        },
-        toArray: async () => rows,
-      };
-      return cursor;
-    },
-    async countDocuments(filter: Record<string, { $gt: number }>) {
-      const [field, { $gt }] = Object.entries(filter)[0];
-      return [...docs.values()].filter((d: any) => d[field] > $gt).length;
-    },
     async updateOne(filter: { _id: string }, update: any, options: any) {
       const existing = docs.get(filter._id);
       if (!existing && !options?.upsert) return { modifiedCount: 0 };
@@ -50,4 +28,21 @@ export function fakePlayers(seed: PlayerDoc[] = []) {
     },
   };
   return fake as unknown as Collection<PlayerDoc> & { docs: Map<string, PlayerDoc>; gate: Promise<void>; release: () => void };
+}
+
+// Stubs the Boxity HTTP API (global fetch) for a test and records every call.
+export function stubBoxity(handlers: Record<string, (body: any, headers: Record<string, string>) => { status?: number; json: unknown }>) {
+  const real = globalThis.fetch;
+  const calls: { path: string; body: any; headers: Record<string, string> }[] = [];
+  globalThis.fetch = (async (url: any, init: any) => {
+    // Only the Boxity API is stubbed; the test client's own matchmaking HTTP passes through.
+    if (!String(url).includes("bloxity.io")) return real(url, init);
+    const path = new URL(url).pathname;
+    const body = init?.body ? JSON.parse(init.body) : {};
+    calls.push({ path, body, headers: init?.headers ?? {} });
+    const h = Object.entries(handlers).find(([k]) => path.includes(k));
+    const r = h ? h[1](body, init?.headers ?? {}) : { status: 404, json: {} };
+    return { status: r.status ?? 200, json: async () => r.json } as Response;
+  }) as typeof fetch;
+  return { calls, restore: () => (globalThis.fetch = real) };
 }

@@ -11,8 +11,8 @@ env:
   REGISTRY: ghcr.io
   # Repo variable, set under Settings -> Secrets and variables -> Actions -> Variables.
   # Must match the lowercase game ID created on the Bloxity "My Games" dashboard
-  # (the client's GAME_SLUG in src/config.js: bowling-roll).
-  GAME_ID: ${{ vars.LEGION_GAME_ID || secrets.LEGION_GAME_ID }}
+  # (the client's GAME_SLUG in src/config.js: airport-security; used as the default when unset).
+  GAME_ID: ${{ vars.LEGION_GAME_ID || secrets.LEGION_GAME_ID || 'airport-security' }}
 
 jobs:
   test:
