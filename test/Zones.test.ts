@@ -15,7 +15,7 @@ describe("shift zones", () => {
   before(async () => (colyseus = await testServer()));
   beforeEach(async () => await colyseus.cleanup());
 
-  it("counts real players, cuts the countdown when the zone fills and launches them as one team", async () => {
+  it("counts real players, starts only once the zone is full and launches them as one team", async () => {
     const room = await colyseus.createRoom<WorldState>("world", {});
     const a = await colyseus.connectTo(room, { username: "Ann" });
     const b = await colyseus.connectTo(room, { username: "Bo" });
@@ -29,8 +29,7 @@ describe("shift zones", () => {
     await sleep(400);
     const zone = room.state.zones.get("duo")!;
     assert.strictEqual(zone.count, 1);
-    assert.strictEqual(zone.phase, "counting");
-    assert.ok(zone.left >= 9 && zone.left <= 10, `left ${zone.left}`);
+    assert.strictEqual(zone.phase, "idle", "a two-slot zone waits for its second player");
     assert.strictEqual(room.state.zones.get("squad")!.count, 0);
 
     b.send("pose", { ...DUO, yaw: 0, speed: 0 });
@@ -109,27 +108,54 @@ describe("shift zones", () => {
     assert.strictEqual(room.state.teams.get(team)!.host, b.sessionId);
   });
 
-  it("Hard Mode needs two players and one who unlocked it", async () => {
+  it("DUO waits until it is full and starts over if someone leaves", async () => {
     const room = await colyseus.createRoom<WorldState>("world", {});
     const a = await colyseus.connectTo(room, {});
     const b = await colyseus.connectTo(room, {});
-    a.send("rank", { bestShift: 9, bestHard: 2 });
-    a.send("pose", { ...HARD, yaw: 0, speed: 0 });
-    await sleep(400);
-    const zone = room.state.zones.get("hard")!;
+    a.onMessage("launch", () => {});
+    b.onMessage("launch", () => {});
+    a.send("pose", { ...DUO, yaw: 0, speed: 0 });
+    await sleep(500);
+    const zone = room.state.zones.get("duo")!;
     assert.strictEqual(zone.count, 1);
-    assert.strictEqual(zone.open, true);
-    assert.strictEqual(zone.phase, "idle", "one player never starts the countdown");
+    assert.strictEqual(zone.phase, "idle", "one player in a two-slot zone never starts the countdown");
+    await sleep(11500);
+    assert.strictEqual(zone.phase, "idle", "and it keeps waiting however long it takes");
+    assert.strictEqual(room.state.players.get(a.sessionId)!.team, "");
 
-    b.send("pose", { ...HARD, yaw: 0, speed: 0 });
+    b.send("pose", { ...DUO, yaw: 0, speed: 0 });
     await sleep(400);
     assert.strictEqual(zone.phase, "counting");
-
-    // The one who unlocked it steps out: the zone closes again.
-    a.send("pose", { ...SQUAD, yaw: 0, speed: 0 });
+    b.send("pose", { ...SQUAD, yaw: 0, speed: 0 }); // steps out before it launches
     await sleep(400);
-    assert.strictEqual(zone.open, false);
     assert.strictEqual(zone.phase, "idle");
+    assert.strictEqual(room.state.zones.get("squad")!.phase, "idle", "a lone player in SQUAD waits too");
     assert.strictEqual(room.state.zones.get("squad")!.count, 1);
+  });
+
+  it("SQUAD and Hard Mode need all four slots, and Hard Mode a member who unlocked it", async () => {
+    const room = await colyseus.createRoom<WorldState>("world", {});
+    const p = await Promise.all([0, 1, 2, 3].map(() => colyseus.connectTo(room, {})));
+    p.forEach((c) => c.onMessage("launch", () => {}));
+    for (const c of p.slice(0, 3)) c.send("pose", { ...SQUAD, yaw: 0, speed: 0 });
+    await sleep(500);
+    const squad = room.state.zones.get("squad")!;
+    assert.strictEqual(squad.count, 3);
+    assert.strictEqual(squad.phase, "idle", "three of four does not start");
+    p[3].send("pose", { ...SQUAD, yaw: 0, speed: 0 });
+    await sleep(400);
+    assert.strictEqual(squad.phase, "counting");
+
+    // Hard Mode: full, but nobody has unlocked it yet -> closed; one who has opens it.
+    for (const c of p) c.send("pose", { ...HARD, yaw: 0, speed: 0 });
+    await sleep(400);
+    const hard = room.state.zones.get("hard")!;
+    assert.strictEqual(hard.count, 4);
+    assert.strictEqual(hard.open, false);
+    assert.strictEqual(hard.phase, "idle");
+    p[0].send("rank", { bestShift: 9, bestHard: 2 });
+    await sleep(400);
+    assert.strictEqual(hard.open, true);
+    assert.strictEqual(hard.phase, "counting");
   });
 });
